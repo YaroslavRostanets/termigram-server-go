@@ -1,8 +1,15 @@
 # termigram-server-go
 
-Порт `termigram-server` (NestJS) на Go. Протокол, змінні середовища, схема БД і формат даних у Redis ті самі,
-тож клієнт не змінюється, а сервери можна міняти місцями на тій самій базі. Одночасно з одним
-`MQTT_TOPIC_PREFIX` їх запускати не можна: на кожен запит відповіли б обидва.
+Сервер месенджера Termigram на Go.
+
+> **Цей код повністю перекладено з NestJS (TypeScript) на Go.** Оригінал —
+> [termigram-server](https://github.com/YaroslavRostanets/termigram-server). Функції, поведінка і тексти відповідей
+> ті самі; це перевіряють спільні наскрізні тести, які проходять обидва сервери.
+
+Протокол, змінні середовища, схема БД і формат даних у Redis не змінились, тож клієнт
+([termigram-client](https://github.com/YaroslavRostanets/termigram-client)) працює з будь-яким із двох серверів,
+а міняти їх місцями можна на тій самій базі. Одночасно з одним `MQTT_TOPIC_PREFIX` їх запускати не можна:
+на кожен запит відповіли б обидва.
 
 | Роль | NestJS | Go |
 |---|---|---|
@@ -36,6 +43,9 @@ docker build -t termigram-server-go ../termigram-server-go
 docker compose --env-file .env.ha -f docker-compose.ha.yml -f ../termigram-server-go/docker-compose.ha.yml up -d --no-build
 docker compose --env-file .env.ha -f docker-compose.ha.yml up -d --no-build   # назад на NestJS
 ```
+
+Без Docker на комп'ютері: `PI_HOST=pi@<адреса> ./deploy.sh` збирає сервер тут і запускає його на Raspberry Pi
+замість NestJS (режим HA). Назад — `../termigram-server/deploy-dev.sh`.
 
 ## Тести
 
