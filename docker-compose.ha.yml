@@ -1,0 +1,12 @@
+# Replaces the NestJS workers in ../termigram-server/docker-compose.ha.yml, see README.md
+services:
+  migrate:
+    image: termigram-server-go:latest
+    command: migrate
+  server-1:
+    image: termigram-server-go:latest
+    environment: &environment
+      GOMEMLIMIT: 140MiB
+  server-2:
+    image: termigram-server-go:latest
+    environment: *environment

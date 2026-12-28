@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+bin
+data
+*.exe
+*.log
+*.md
+Dockerfile
+.dockerignore
+docker-compose*.yml

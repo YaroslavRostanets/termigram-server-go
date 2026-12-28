@@ -1,0 +1,11 @@
+# Replaces the NestJS server in ../termigram-server/docker-compose.yml, see README.md
+services:
+  migrate:
+    build: !reset null
+    image: termigram-server-go:latest
+    command: migrate
+  server:
+    build: !reset null
+    image: termigram-server-go:latest
+    environment:
+      GOMEMLIMIT: 120MiB
