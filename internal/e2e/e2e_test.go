@@ -348,6 +348,70 @@ func TestServer(t *testing.T) {
 		online(true)
 	})
 
+	// Останні перед burst: завершують сесії Carol, а їй інші підтести не потрібні
+	t.Run("password", func(t *testing.T) {
+		pass := func(c *client, p *pb.SessionPayload) *pb.PasswordResponse {
+			t.Helper()
+			return c.do(p).GetPasswordRes()
+		}
+		change := func(current, next string) *pb.SessionPayload {
+			return &pb.SessionPayload{Payload: &pb.SessionPayload_ChangePasswordReq{ChangePasswordReq: &pb.ChangePasswordRequest{
+				CurrentPassword: current, NewPassword: next}}}
+		}
+		ask := func(email string) *pb.SessionPayload {
+			return &pb.SessionPayload{Payload: &pb.SessionPayload_RequestPasswordResetReq{RequestPasswordResetReq: &pb.RequestPasswordResetRequest{Email: email}}}
+		}
+		reset := func(email, code, next string) *pb.SessionPayload {
+			return &pb.SessionPayload{Payload: &pb.SessionPayload_ResetPasswordReq{ResetPasswordReq: &pb.ResetPasswordRequest{
+				Email: email, Code: code, NewPassword: next}}}
+		}
+		getProfile := &pb.SessionPayload{Payload: &pb.SessionPayload_GetProfileReq{GetProfileReq: &pb.GetProfileRequest{}}}
+		const second, third = "Changed-pass2", "Restored-pass3"
+
+		other, guest := s.connect(t).login(carol), s.connect(t)
+		check(t, "wrong current", pass(c, change("wrong", second)).GetMessage(), "Current password is wrong")
+		check(t, "weak", pass(c, change(password, "short1")).GetErrorCode(), pb.ErrorCode_PASSWORD_TOO_SHORT)
+		check(t, "same", pass(c, change(password, password)).GetMessage(), "The new password must be different")
+		guest.doError(change(password, second), 401)
+		check(t, "change", pass(c, change(password, second)).GetSuccess(), true)
+		check(t, "this session stays", c.do(getProfile).GetProfileRes().GetSuccess(), true)
+		time.Sleep(200 * time.Millisecond) // інший екземпляр дізнається через Redis
+		other.doError(getProfile, 401)
+
+		// Ліміт входів: 5 невдалих, далі не допоможе і правильний пароль
+		check(t, "old password", guest.do(login(carol, password)).GetLoginRes().GetErrorCode(), pb.ErrorCode_INVALID_CREDENTIALS)
+		check(t, "success resets the counter", guest.do(login(carol, second)).GetLoginRes().GetSuccess(), true)
+		for range 5 {
+			check(t, "wrong", s.connect(t).do(login(carol, "wrong")).GetLoginRes().GetErrorCode(), pb.ErrorCode_INVALID_CREDENTIALS)
+		}
+		locked := s.connect(t)
+		res := locked.do(login(strings.ToUpper(carol), second)).GetLoginRes()
+		check(t, "locked", []any{res.GetErrorCode(), res.GetMessage()}, "[TOO_MANY_ATTEMPTS Too many wrong passwords. Try again in 10 min]")
+
+		known, unknown := pass(locked, ask(carol)), pass(locked, ask("no@example.com"))
+		check(t, "same answer", []any{known.GetSuccess(), known.GetMessage()}, []any{true, unknown.GetMessage()})
+		var code []string
+		for deadline := time.Now().Add(wait); code == nil && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+			code = regexp.MustCompile(`Password reset code for ` + regexp.QuoteMeta(carol) + `: (\d{6})`).FindStringSubmatch(s.out.String())
+		}
+		if code == nil {
+			t.Fatal("no reset code in the console")
+		}
+		check(t, "wrong code", pass(locked, reset(carol, "000000", third)).GetMessage(), "Wrong code. Attempts left: 4")
+		check(t, "wrong code, unknown email", pass(locked, reset("no@example.com", "000000", third)).GetMessage(), "Wrong code. Attempts left: 4")
+		check(t, "other session", pass(guest, reset(carol, code[1], third)).GetMessage(), "Code expired. Request a new one")
+		check(t, "reset", pass(locked, reset(carol, code[1], third)).GetSuccess(), true)
+		check(t, "once", pass(locked, reset(carol, code[1], third)).GetMessage(), "Code expired. Request a new one")
+		time.Sleep(200 * time.Millisecond)
+		c.doError(getProfile, 401)
+		check(t, "unlocked", locked.do(login(carol, third)).GetLoginRes().GetSuccess(), true)
+		for _, secret := range []string{second, third} {
+			if strings.Contains(s.out.String(), secret) {
+				t.Error("the log contains a password")
+			}
+		}
+	})
+
 	t.Run("burst", func(t *testing.T) {
 		const n = 60
 		for i := range n {

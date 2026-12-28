@@ -151,6 +151,12 @@ func (d *Dispatcher) route(ctx context.Context, r messenger.Request, request *pb
 		d.auth.VerifyEmail(ctx, r, p.VerifyEmailReq)
 	case *pb.SessionPayload_LoginReq:
 		d.auth.Login(ctx, r, p.LoginReq)
+	case *pb.SessionPayload_RequestPasswordResetReq:
+		d.auth.RequestPasswordReset(ctx, r, p.RequestPasswordResetReq)
+	case *pb.SessionPayload_ResetPasswordReq:
+		d.auth.ResetPassword(ctx, r, p.ResetPasswordReq)
+	case *pb.SessionPayload_ChangePasswordReq:
+		d.auth.ChangePassword(ctx, r, p.ChangePasswordReq)
 	case *pb.SessionPayload_LogoutReq:
 		d.auth.Logout(ctx, r)
 	case *pb.SessionPayload_ContactReq:

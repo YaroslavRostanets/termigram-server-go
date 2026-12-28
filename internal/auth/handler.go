@@ -22,13 +22,16 @@ type Handler struct {
 	sessions     *session.Service
 	identity     *identity.Service
 	registration *Registration
+	passwords    *Passwords
+	limiter      *LoginLimiter
 	messenger    *messenger.Service
 	iceServers   []*pb.IceServer
 }
 
 func NewHandler(d *bun.DB, sessions *session.Service, id *identity.Service, registration *Registration,
-	m *messenger.Service, iceServers []*pb.IceServer) *Handler {
-	return &Handler{db: d, sessions: sessions, identity: id, registration: registration, messenger: m, iceServers: iceServers}
+	passwords *Passwords, limiter *LoginLimiter, m *messenger.Service, iceServers []*pb.IceServer) *Handler {
+	return &Handler{db: d, sessions: sessions, identity: id, registration: registration, passwords: passwords,
+		limiter: limiter, messenger: m, iceServers: iceServers}
 }
 
 func (h *Handler) Handshake(ctx context.Context, r messenger.Request, req *pb.HandshakeRequest) {
@@ -72,12 +75,20 @@ func (h *Handler) login(ctx context.Context, sessionID string, req *pb.LoginRequ
 	if email == "" || req.GetPassword() == "" {
 		return decline(pb.ErrorCode_INVALID_CREDENTIALS, "Email and password are required")
 	}
+	if allowed, err := h.limiter.Allow(ctx, email); err != nil {
+		return nil, err
+	} else if !allowed {
+		return decline(pb.ErrorCode_TOO_MANY_ATTEMPTS, h.limiter.Message())
+	}
 	var users []db.User
 	if err := h.db.NewSelect().Model(&users).Where("email = ?", email).Scan(ctx); err != nil {
 		return nil, err
 	}
 	if len(users) == 0 || bcrypt.CompareHashAndPassword([]byte(users[0].PasswordHash), []byte(req.GetPassword())) != nil {
 		return decline(pb.ErrorCode_INVALID_CREDENTIALS, "Invalid email or password")
+	}
+	if err := h.limiter.Reset(ctx, email); err != nil {
+		return nil, err
 	}
 	user := users[0]
 	if !user.IsVerified {
@@ -117,6 +128,37 @@ func (h *Handler) VerifyEmail(ctx context.Context, r messenger.Request, req *pb.
 		logger.Warn("[Auth] Session %s: email verification declined", logger.ShortID(r.SessionID))
 	}
 	h.messenger.Reply(r, &pb.ServerPayload{Payload: &pb.ServerPayload_VerifyEmailRes{VerifyEmailRes: res}})
+}
+
+func (h *Handler) RequestPasswordReset(ctx context.Context, r messenger.Request, req *pb.RequestPasswordResetRequest) {
+	res, err := h.passwords.RequestReset(ctx, r.SessionID, req)
+	h.replyPassword(r, res, err)
+}
+
+func (h *Handler) ResetPassword(ctx context.Context, r messenger.Request, req *pb.ResetPasswordRequest) {
+	res, err := h.passwords.Reset(ctx, r.SessionID, req)
+	h.replyPassword(r, res, err)
+}
+
+func (h *Handler) ChangePassword(ctx context.Context, r messenger.Request, req *pb.ChangePasswordRequest) {
+	userID := h.sessions.User(r.SessionID)
+	if userID == "" {
+		h.messenger.Error(r, 401, "Not logged in")
+		return
+	}
+	res, err := h.passwords.Change(ctx, r.SessionID, userID, req)
+	h.replyPassword(r, res, err)
+}
+
+func (h *Handler) replyPassword(r messenger.Request, res *pb.PasswordResponse, err error) {
+	if err != nil {
+		h.fail(r, err)
+		return
+	}
+	if !res.Success {
+		logger.Warn("[Auth] Session %s: password request declined, code %d", logger.ShortID(r.SessionID), res.ErrorCode)
+	}
+	h.messenger.Reply(r, &pb.ServerPayload{Payload: &pb.ServerPayload_PasswordRes{PasswordRes: res}})
 }
 
 func (h *Handler) Logout(ctx context.Context, r messenger.Request) {

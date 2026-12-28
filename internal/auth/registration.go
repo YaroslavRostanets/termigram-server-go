@@ -50,6 +50,15 @@ func NewRegistration(d *bun.DB, store ExpiringStore, mail *Mailer) *Registration
 	return &Registration{db: d, store: store, mail: mail}
 }
 
+// newCode повертає випадкові 6 цифр.
+func newCode() (string, error) {
+	n, err := rand.Int(rand.Reader, big.NewInt(900000))
+	if err != nil {
+		return "", err
+	}
+	return strconv.FormatInt(100000+n.Int64(), 10), nil
+}
+
 func pendingKey(email string) string  { return "reg:verify:" + email }
 func attemptsKey(email string) string { return "reg:attempts:" + email }
 func sendsKey(email string) string    { return "reg:sends:" + email }
@@ -66,15 +75,8 @@ func (r *Registration) Initiate(ctx context.Context, sessionID string, req *pb.R
 	if invalid := text.ValidateUsername(username); invalid != "" {
 		return fail(pb.ErrorCode_INVALID_CREDENTIALS, invalid)
 	}
-	if text.UTF16Len(password) < 8 {
-		return fail(pb.ErrorCode_PASSWORD_TOO_SHORT, "Password must be at least 8 characters long")
-	}
-	if !letterRE.MatchString(password) || !digitRE.MatchString(password) {
-		return fail(pb.ErrorCode_INVALID_CREDENTIALS, "Password must contain a letter and a digit")
-	}
-	// bcrypt не враховує нічого після 72 байтів
-	if len(password) > 72 {
-		return fail(pb.ErrorCode_INVALID_CREDENTIALS, "Password is too long (max 72 bytes)")
+	if code, invalid := validatePassword(password); invalid != "" {
+		return fail(code, invalid)
 	}
 	if !text.ValidEmail(email) {
 		return fail(pb.ErrorCode_INVALID_EMAIL_FORMAT, "Invalid email format")
@@ -113,11 +115,10 @@ func (r *Registration) Initiate(ctx context.Context, sessionID string, req *pb.R
 	if err != nil {
 		return nil, err
 	}
-	n, err := rand.Int(rand.Reader, big.NewInt(900000))
+	code, err := newCode()
 	if err != nil {
 		return nil, err
 	}
-	code := strconv.FormatInt(100000+n.Int64(), 10)
 	raw, err := json.Marshal(pendingRegistration{sessionID, username, email, string(hash), displayName, code})
 	if err != nil {
 		return nil, err
@@ -130,7 +131,7 @@ func (r *Registration) Initiate(ctx context.Context, sessionID string, req *pb.R
 	}
 
 	message := "Verification code sent"
-	if !r.mail.SendCode(ctx, email, code, codeTTL) {
+	if !r.mail.SendCode(ctx, verificationCode, email, code, codeTTL) {
 		if !r.mail.CodeIsLogged() {
 			if _, err := r.store.Delete(ctx, pendingKey(email)); err != nil {
 				return nil, err

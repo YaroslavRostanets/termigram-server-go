@@ -11,7 +11,9 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 
 	"termigram-server/pb"
 )
@@ -30,6 +32,9 @@ type Config struct {
 	DB         DB
 	Mail       Mail
 	ICEServers []*pb.IceServer
+
+	LoginMaxAttempts int // невдалих входів в один акаунт за LoginWindow
+	LoginWindow      time.Duration
 }
 
 type MQTT struct {
@@ -72,6 +77,18 @@ func Load(env func(string) string) (*Config, error) {
 	}
 	var err error
 	if c.MQTT, err = loadMQTT(env, or); err != nil {
+		return nil, err
+	}
+	positive := func(name string, fallback int) (n int) {
+		n, parseErr := strconv.Atoi(or(name, strconv.Itoa(fallback)))
+		if parseErr != nil || n < 1 || n > 999999 {
+			err = fmt.Errorf("%s must be a whole number from 1 to 999999", name)
+		}
+		return n
+	}
+	c.LoginMaxAttempts = positive("LOGIN_MAX_ATTEMPTS", 5)
+	c.LoginWindow = time.Duration(positive("LOGIN_WINDOW_MINUTES", 10)) * time.Minute
+	if err != nil {
 		return nil, err
 	}
 	c.ICEServers, err = parseICEServers(env("WEBRTC_ICE_SERVERS"))

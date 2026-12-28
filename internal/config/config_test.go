@@ -3,6 +3,7 @@ package config
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func load(vars map[string]string) (*Config, error) {
@@ -42,6 +43,22 @@ func TestICEServers(t *testing.T) {
 	for _, raw := range []string{"{", "{}", "[{}]", "[null]", `[{"urls":"http://x"}]`, `[{"urls":"turn:x","username":"hunter2"}]`} {
 		if _, err := parseICEServers(raw); err == nil || strings.Contains(err.Error(), "hunter2") {
 			t.Errorf("%s: %v", raw, err)
+		}
+	}
+}
+
+func TestLoginLimit(t *testing.T) {
+	c, err := load(map[string]string{"LOGIN_MAX_ATTEMPTS": ""})
+	if err != nil || c.LoginMaxAttempts != 5 || c.LoginWindow != 10*time.Minute {
+		t.Fatalf("%+v %v", c, err)
+	}
+	c, err = load(map[string]string{"LOGIN_MAX_ATTEMPTS": "3", "LOGIN_WINDOW_MINUTES": "1"})
+	if err != nil || c.LoginMaxAttempts != 3 || c.LoginWindow != time.Minute {
+		t.Fatalf("%+v %v", c, err)
+	}
+	for _, bad := range []string{"0", "-1", "5.5", "many"} {
+		if _, err := load(map[string]string{"LOGIN_WINDOW_MINUTES": bad}); err == nil {
+			t.Errorf("%q accepted", bad)
 		}
 	}
 }

@@ -297,6 +297,9 @@ type SessionPayload struct {
 	//	*SessionPayload_SecretChatReject
 	//	*SessionPayload_SecretChatClose
 	//	*SessionPayload_UpdateCursorReq
+	//	*SessionPayload_RequestPasswordResetReq
+	//	*SessionPayload_ResetPasswordReq
+	//	*SessionPayload_ChangePasswordReq
 	Payload       isSessionPayload_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -556,6 +559,33 @@ func (x *SessionPayload) GetUpdateCursorReq() *UpdateCursor {
 	return nil
 }
 
+func (x *SessionPayload) GetRequestPasswordResetReq() *RequestPasswordResetRequest {
+	if x != nil {
+		if x, ok := x.Payload.(*SessionPayload_RequestPasswordResetReq); ok {
+			return x.RequestPasswordResetReq
+		}
+	}
+	return nil
+}
+
+func (x *SessionPayload) GetResetPasswordReq() *ResetPasswordRequest {
+	if x != nil {
+		if x, ok := x.Payload.(*SessionPayload_ResetPasswordReq); ok {
+			return x.ResetPasswordReq
+		}
+	}
+	return nil
+}
+
+func (x *SessionPayload) GetChangePasswordReq() *ChangePasswordRequest {
+	if x != nil {
+		if x, ok := x.Payload.(*SessionPayload_ChangePasswordReq); ok {
+			return x.ChangePasswordReq
+		}
+	}
+	return nil
+}
+
 type isSessionPayload_Payload interface {
 	isSessionPayload_Payload()
 }
@@ -657,6 +687,18 @@ type SessionPayload_UpdateCursorReq struct {
 	UpdateCursorReq *UpdateCursor `protobuf:"bytes,24,opt,name=update_cursor_req,json=updateCursorReq,proto3,oneof"`
 }
 
+type SessionPayload_RequestPasswordResetReq struct {
+	RequestPasswordResetReq *RequestPasswordResetRequest `protobuf:"bytes,25,opt,name=request_password_reset_req,json=requestPasswordResetReq,proto3,oneof"`
+}
+
+type SessionPayload_ResetPasswordReq struct {
+	ResetPasswordReq *ResetPasswordRequest `protobuf:"bytes,26,opt,name=reset_password_req,json=resetPasswordReq,proto3,oneof"`
+}
+
+type SessionPayload_ChangePasswordReq struct {
+	ChangePasswordReq *ChangePasswordRequest `protobuf:"bytes,27,opt,name=change_password_req,json=changePasswordReq,proto3,oneof"`
+}
+
 func (*SessionPayload_RegisterReq) isSessionPayload_Payload() {}
 
 func (*SessionPayload_LoginReq) isSessionPayload_Payload() {}
@@ -705,6 +747,12 @@ func (*SessionPayload_SecretChatClose) isSessionPayload_Payload() {}
 
 func (*SessionPayload_UpdateCursorReq) isSessionPayload_Payload() {}
 
+func (*SessionPayload_RequestPasswordResetReq) isSessionPayload_Payload() {}
+
+func (*SessionPayload_ResetPasswordReq) isSessionPayload_Payload() {}
+
+func (*SessionPayload_ChangePasswordReq) isSessionPayload_Payload() {}
+
 // Розшифрований вміст ServerMessage.encrypted_payload: відповіді на SessionPayload і пуші.
 // Помилки сервера йдуть окремо, у ServerMessage.error_res.
 // Номери починаються з 21: поля відповідей без цього конверта (старий сервер або клієнт) мають
@@ -728,6 +776,7 @@ type ServerPayload struct {
 	//	*ServerPayload_AddGroupMemberRes
 	//	*ServerPayload_DeleteDialogRes
 	//	*ServerPayload_ProfileRes
+	//	*ServerPayload_PasswordRes
 	//	*ServerPayload_NewMessage
 	//	*ServerPayload_ChatCreated
 	//	*ServerPayload_ChatRemoved
@@ -919,6 +968,15 @@ func (x *ServerPayload) GetProfileRes() *ProfileResponse {
 	return nil
 }
 
+func (x *ServerPayload) GetPasswordRes() *PasswordResponse {
+	if x != nil {
+		if x, ok := x.Payload.(*ServerPayload_PasswordRes); ok {
+			return x.PasswordRes
+		}
+	}
+	return nil
+}
+
 func (x *ServerPayload) GetNewMessage() *NewMessageNotification {
 	if x != nil {
 		if x, ok := x.Payload.(*ServerPayload_NewMessage); ok {
@@ -1102,6 +1160,10 @@ type ServerPayload_ProfileRes struct {
 	ProfileRes *ProfileResponse `protobuf:"bytes,35,opt,name=profile_res,json=profileRes,proto3,oneof"`
 }
 
+type ServerPayload_PasswordRes struct {
+	PasswordRes *PasswordResponse `protobuf:"bytes,36,opt,name=password_res,json=passwordRes,proto3,oneof"`
+}
+
 type ServerPayload_NewMessage struct {
 	// Пуші
 	NewMessage *NewMessageNotification `protobuf:"bytes,51,opt,name=new_message,json=newMessage,proto3,oneof"`
@@ -1184,6 +1246,8 @@ func (*ServerPayload_AddGroupMemberRes) isServerPayload_Payload() {}
 func (*ServerPayload_DeleteDialogRes) isServerPayload_Payload() {}
 
 func (*ServerPayload_ProfileRes) isServerPayload_Payload() {}
+
+func (*ServerPayload_PasswordRes) isServerPayload_Payload() {}
 
 func (*ServerPayload_NewMessage) isServerPayload_Payload() {}
 
@@ -1391,7 +1455,7 @@ const file_messages_proto_rawDesc = "" +
 	"\n" +
 	"ciphertext\x18\x01 \x01(\fR\n" +
 	"ciphertext\x12\x14\n" +
-	"\x05nonce\x18\x02 \x01(\fR\x05nonce\"\xbe\f\n" +
+	"\x05nonce\x18\x02 \x01(\fR\x05nonce\"\xb5\x0e\n" +
 	"\x0eSessionPayload\x128\n" +
 	"\fregister_req\x18\x01 \x01(\v2\x13.pb.RegisterRequestH\x00R\vregisterReq\x12/\n" +
 	"\tlogin_req\x18\x02 \x01(\v2\x10.pb.LoginRequestH\x00R\bloginReq\x12B\n" +
@@ -1419,8 +1483,11 @@ const file_messages_proto_rawDesc = "" +
 	"\x19secret_chat_ice_candidate\x18\x15 \x01(\v2\x1a.pb.SecretChatIceCandidateH\x00R\x16secretChatIceCandidate\x12D\n" +
 	"\x12secret_chat_reject\x18\x16 \x01(\v2\x14.pb.SecretChatRejectH\x00R\x10secretChatReject\x12A\n" +
 	"\x11secret_chat_close\x18\x17 \x01(\v2\x13.pb.SecretChatCloseH\x00R\x0fsecretChatClose\x12>\n" +
-	"\x11update_cursor_req\x18\x18 \x01(\v2\x10.pb.UpdateCursorH\x00R\x0fupdateCursorReqB\t\n" +
-	"\apayload\"\xe4\x0e\n" +
+	"\x11update_cursor_req\x18\x18 \x01(\v2\x10.pb.UpdateCursorH\x00R\x0fupdateCursorReq\x12^\n" +
+	"\x1arequest_password_reset_req\x18\x19 \x01(\v2\x1f.pb.RequestPasswordResetRequestH\x00R\x17requestPasswordResetReq\x12H\n" +
+	"\x12reset_password_req\x18\x1a \x01(\v2\x18.pb.ResetPasswordRequestH\x00R\x10resetPasswordReq\x12K\n" +
+	"\x13change_password_req\x18\x1b \x01(\v2\x19.pb.ChangePasswordRequestH\x00R\x11changePasswordReqB\t\n" +
+	"\apayload\"\x9f\x0f\n" +
 	"\rServerPayload\x129\n" +
 	"\fregister_res\x18\x15 \x01(\v2\x14.pb.RegisterResponseH\x00R\vregisterRes\x120\n" +
 	"\tlogin_res\x18\x16 \x01(\v2\x11.pb.LoginResponseH\x00R\bloginRes\x12C\n" +
@@ -1438,7 +1505,8 @@ const file_messages_proto_rawDesc = "" +
 	"\x14add_group_member_res\x18! \x01(\v2\x1a.pb.AddGroupMemberResponseH\x00R\x11addGroupMemberRes\x12F\n" +
 	"\x11delete_dialog_res\x18\" \x01(\v2\x18.pb.DeleteDialogResponseH\x00R\x0fdeleteDialogRes\x126\n" +
 	"\vprofile_res\x18# \x01(\v2\x13.pb.ProfileResponseH\x00R\n" +
-	"profileRes\x12=\n" +
+	"profileRes\x129\n" +
+	"\fpassword_res\x18$ \x01(\v2\x14.pb.PasswordResponseH\x00R\vpasswordRes\x12=\n" +
 	"\vnew_message\x183 \x01(\v2\x1a.pb.NewMessageNotificationH\x00R\n" +
 	"newMessage\x12@\n" +
 	"\fchat_created\x184 \x01(\v2\x1b.pb.ChatCreatedNotificationH\x00R\vchatCreated\x12@\n" +
@@ -1512,28 +1580,32 @@ var file_messages_proto_goTypes = []any{
 	(*SecretChatReject)(nil),              // 30: pb.SecretChatReject
 	(*SecretChatClose)(nil),               // 31: pb.SecretChatClose
 	(*UpdateCursor)(nil),                  // 32: pb.UpdateCursor
-	(*RegisterResponse)(nil),              // 33: pb.RegisterResponse
-	(*LoginResponse)(nil),                 // 34: pb.LoginResponse
-	(*VerifyEmailResponse)(nil),           // 35: pb.VerifyEmailResponse
-	(*SendMessageResponse)(nil),           // 36: pb.SendMessageResponse
-	(*ContactResponse)(nil),               // 37: pb.ContactResponse
-	(*GetChatsResponse)(nil),              // 38: pb.GetChatsResponse
-	(*GetMessagesResponse)(nil),           // 39: pb.GetMessagesResponse
-	(*CreateDialogResponse)(nil),          // 40: pb.CreateDialogResponse
-	(*MarkAsReadResponse)(nil),            // 41: pb.MarkAsReadResponse
-	(*GetUsersResponse)(nil),              // 42: pb.GetUsersResponse
-	(*SearchUsersResponse)(nil),           // 43: pb.SearchUsersResponse
-	(*LeaveGroupResponse)(nil),            // 44: pb.LeaveGroupResponse
-	(*AddGroupMemberResponse)(nil),        // 45: pb.AddGroupMemberResponse
-	(*DeleteDialogResponse)(nil),          // 46: pb.DeleteDialogResponse
-	(*ProfileResponse)(nil),               // 47: pb.ProfileResponse
-	(*NewMessageNotification)(nil),        // 48: pb.NewMessageNotification
-	(*ChatCreatedNotification)(nil),       // 49: pb.ChatCreatedNotification
-	(*ChatRemovedNotification)(nil),       // 50: pb.ChatRemovedNotification
-	(*GroupMemberLeftNotification)(nil),   // 51: pb.GroupMemberLeftNotification
-	(*GroupMemberJoinedNotification)(nil), // 52: pb.GroupMemberJoinedNotification
-	(*ProfileUpdatedNotification)(nil),    // 53: pb.ProfileUpdatedNotification
-	(*CursorUpdated)(nil),                 // 54: pb.CursorUpdated
+	(*RequestPasswordResetRequest)(nil),   // 33: pb.RequestPasswordResetRequest
+	(*ResetPasswordRequest)(nil),          // 34: pb.ResetPasswordRequest
+	(*ChangePasswordRequest)(nil),         // 35: pb.ChangePasswordRequest
+	(*RegisterResponse)(nil),              // 36: pb.RegisterResponse
+	(*LoginResponse)(nil),                 // 37: pb.LoginResponse
+	(*VerifyEmailResponse)(nil),           // 38: pb.VerifyEmailResponse
+	(*SendMessageResponse)(nil),           // 39: pb.SendMessageResponse
+	(*ContactResponse)(nil),               // 40: pb.ContactResponse
+	(*GetChatsResponse)(nil),              // 41: pb.GetChatsResponse
+	(*GetMessagesResponse)(nil),           // 42: pb.GetMessagesResponse
+	(*CreateDialogResponse)(nil),          // 43: pb.CreateDialogResponse
+	(*MarkAsReadResponse)(nil),            // 44: pb.MarkAsReadResponse
+	(*GetUsersResponse)(nil),              // 45: pb.GetUsersResponse
+	(*SearchUsersResponse)(nil),           // 46: pb.SearchUsersResponse
+	(*LeaveGroupResponse)(nil),            // 47: pb.LeaveGroupResponse
+	(*AddGroupMemberResponse)(nil),        // 48: pb.AddGroupMemberResponse
+	(*DeleteDialogResponse)(nil),          // 49: pb.DeleteDialogResponse
+	(*ProfileResponse)(nil),               // 50: pb.ProfileResponse
+	(*PasswordResponse)(nil),              // 51: pb.PasswordResponse
+	(*NewMessageNotification)(nil),        // 52: pb.NewMessageNotification
+	(*ChatCreatedNotification)(nil),       // 53: pb.ChatCreatedNotification
+	(*ChatRemovedNotification)(nil),       // 54: pb.ChatRemovedNotification
+	(*GroupMemberLeftNotification)(nil),   // 55: pb.GroupMemberLeftNotification
+	(*GroupMemberJoinedNotification)(nil), // 56: pb.GroupMemberJoinedNotification
+	(*ProfileUpdatedNotification)(nil),    // 57: pb.ProfileUpdatedNotification
+	(*CursorUpdated)(nil),                 // 58: pb.CursorUpdated
 }
 var file_messages_proto_depIdxs = []int32{
 	8,  // 0: pb.ClientMessage.handshake_req:type_name -> pb.HandshakeRequest
@@ -1565,39 +1637,43 @@ var file_messages_proto_depIdxs = []int32{
 	30, // 26: pb.SessionPayload.secret_chat_reject:type_name -> pb.SecretChatReject
 	31, // 27: pb.SessionPayload.secret_chat_close:type_name -> pb.SecretChatClose
 	32, // 28: pb.SessionPayload.update_cursor_req:type_name -> pb.UpdateCursor
-	33, // 29: pb.ServerPayload.register_res:type_name -> pb.RegisterResponse
-	34, // 30: pb.ServerPayload.login_res:type_name -> pb.LoginResponse
-	35, // 31: pb.ServerPayload.verify_email_res:type_name -> pb.VerifyEmailResponse
-	36, // 32: pb.ServerPayload.send_message_res:type_name -> pb.SendMessageResponse
-	37, // 33: pb.ServerPayload.contact_res:type_name -> pb.ContactResponse
-	38, // 34: pb.ServerPayload.get_chats_res:type_name -> pb.GetChatsResponse
-	39, // 35: pb.ServerPayload.get_messages_res:type_name -> pb.GetMessagesResponse
-	40, // 36: pb.ServerPayload.create_dialog_res:type_name -> pb.CreateDialogResponse
-	41, // 37: pb.ServerPayload.mark_as_read_res:type_name -> pb.MarkAsReadResponse
-	42, // 38: pb.ServerPayload.get_users_res:type_name -> pb.GetUsersResponse
-	43, // 39: pb.ServerPayload.search_users_res:type_name -> pb.SearchUsersResponse
-	44, // 40: pb.ServerPayload.leave_group_res:type_name -> pb.LeaveGroupResponse
-	45, // 41: pb.ServerPayload.add_group_member_res:type_name -> pb.AddGroupMemberResponse
-	46, // 42: pb.ServerPayload.delete_dialog_res:type_name -> pb.DeleteDialogResponse
-	47, // 43: pb.ServerPayload.profile_res:type_name -> pb.ProfileResponse
-	48, // 44: pb.ServerPayload.new_message:type_name -> pb.NewMessageNotification
-	49, // 45: pb.ServerPayload.chat_created:type_name -> pb.ChatCreatedNotification
-	50, // 46: pb.ServerPayload.chat_removed:type_name -> pb.ChatRemovedNotification
-	51, // 47: pb.ServerPayload.member_left:type_name -> pb.GroupMemberLeftNotification
-	52, // 48: pb.ServerPayload.member_joined:type_name -> pb.GroupMemberJoinedNotification
-	53, // 49: pb.ServerPayload.profile_updated:type_name -> pb.ProfileUpdatedNotification
-	7,  // 50: pb.ServerPayload.presence:type_name -> pb.UserPresenceUpdate
-	54, // 51: pb.ServerPayload.cursor_updated:type_name -> pb.CursorUpdated
-	27, // 52: pb.ServerPayload.secret_chat_offer:type_name -> pb.SecretChatOffer
-	28, // 53: pb.ServerPayload.secret_chat_answer:type_name -> pb.SecretChatAnswer
-	29, // 54: pb.ServerPayload.secret_chat_ice_candidate:type_name -> pb.SecretChatIceCandidate
-	30, // 55: pb.ServerPayload.secret_chat_reject:type_name -> pb.SecretChatReject
-	31, // 56: pb.ServerPayload.secret_chat_close:type_name -> pb.SecretChatClose
-	57, // [57:57] is the sub-list for method output_type
-	57, // [57:57] is the sub-list for method input_type
-	57, // [57:57] is the sub-list for extension type_name
-	57, // [57:57] is the sub-list for extension extendee
-	0,  // [0:57] is the sub-list for field type_name
+	33, // 29: pb.SessionPayload.request_password_reset_req:type_name -> pb.RequestPasswordResetRequest
+	34, // 30: pb.SessionPayload.reset_password_req:type_name -> pb.ResetPasswordRequest
+	35, // 31: pb.SessionPayload.change_password_req:type_name -> pb.ChangePasswordRequest
+	36, // 32: pb.ServerPayload.register_res:type_name -> pb.RegisterResponse
+	37, // 33: pb.ServerPayload.login_res:type_name -> pb.LoginResponse
+	38, // 34: pb.ServerPayload.verify_email_res:type_name -> pb.VerifyEmailResponse
+	39, // 35: pb.ServerPayload.send_message_res:type_name -> pb.SendMessageResponse
+	40, // 36: pb.ServerPayload.contact_res:type_name -> pb.ContactResponse
+	41, // 37: pb.ServerPayload.get_chats_res:type_name -> pb.GetChatsResponse
+	42, // 38: pb.ServerPayload.get_messages_res:type_name -> pb.GetMessagesResponse
+	43, // 39: pb.ServerPayload.create_dialog_res:type_name -> pb.CreateDialogResponse
+	44, // 40: pb.ServerPayload.mark_as_read_res:type_name -> pb.MarkAsReadResponse
+	45, // 41: pb.ServerPayload.get_users_res:type_name -> pb.GetUsersResponse
+	46, // 42: pb.ServerPayload.search_users_res:type_name -> pb.SearchUsersResponse
+	47, // 43: pb.ServerPayload.leave_group_res:type_name -> pb.LeaveGroupResponse
+	48, // 44: pb.ServerPayload.add_group_member_res:type_name -> pb.AddGroupMemberResponse
+	49, // 45: pb.ServerPayload.delete_dialog_res:type_name -> pb.DeleteDialogResponse
+	50, // 46: pb.ServerPayload.profile_res:type_name -> pb.ProfileResponse
+	51, // 47: pb.ServerPayload.password_res:type_name -> pb.PasswordResponse
+	52, // 48: pb.ServerPayload.new_message:type_name -> pb.NewMessageNotification
+	53, // 49: pb.ServerPayload.chat_created:type_name -> pb.ChatCreatedNotification
+	54, // 50: pb.ServerPayload.chat_removed:type_name -> pb.ChatRemovedNotification
+	55, // 51: pb.ServerPayload.member_left:type_name -> pb.GroupMemberLeftNotification
+	56, // 52: pb.ServerPayload.member_joined:type_name -> pb.GroupMemberJoinedNotification
+	57, // 53: pb.ServerPayload.profile_updated:type_name -> pb.ProfileUpdatedNotification
+	7,  // 54: pb.ServerPayload.presence:type_name -> pb.UserPresenceUpdate
+	58, // 55: pb.ServerPayload.cursor_updated:type_name -> pb.CursorUpdated
+	27, // 56: pb.ServerPayload.secret_chat_offer:type_name -> pb.SecretChatOffer
+	28, // 57: pb.ServerPayload.secret_chat_answer:type_name -> pb.SecretChatAnswer
+	29, // 58: pb.ServerPayload.secret_chat_ice_candidate:type_name -> pb.SecretChatIceCandidate
+	30, // 59: pb.ServerPayload.secret_chat_reject:type_name -> pb.SecretChatReject
+	31, // 60: pb.ServerPayload.secret_chat_close:type_name -> pb.SecretChatClose
+	61, // [61:61] is the sub-list for method output_type
+	61, // [61:61] is the sub-list for method input_type
+	61, // [61:61] is the sub-list for extension type_name
+	61, // [61:61] is the sub-list for extension extendee
+	0,  // [0:61] is the sub-list for field type_name
 }
 
 func init() { file_messages_proto_init() }
@@ -1644,6 +1720,9 @@ func file_messages_proto_init() {
 		(*SessionPayload_SecretChatReject)(nil),
 		(*SessionPayload_SecretChatClose)(nil),
 		(*SessionPayload_UpdateCursorReq)(nil),
+		(*SessionPayload_RequestPasswordResetReq)(nil),
+		(*SessionPayload_ResetPasswordReq)(nil),
+		(*SessionPayload_ChangePasswordReq)(nil),
 	}
 	file_messages_proto_msgTypes[4].OneofWrappers = []any{
 		(*ServerPayload_RegisterRes)(nil),
@@ -1661,6 +1740,7 @@ func file_messages_proto_init() {
 		(*ServerPayload_AddGroupMemberRes)(nil),
 		(*ServerPayload_DeleteDialogRes)(nil),
 		(*ServerPayload_ProfileRes)(nil),
+		(*ServerPayload_PasswordRes)(nil),
 		(*ServerPayload_NewMessage)(nil),
 		(*ServerPayload_ChatCreated)(nil),
 		(*ServerPayload_ChatRemoved)(nil),
