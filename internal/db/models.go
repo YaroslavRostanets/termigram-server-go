@@ -84,6 +84,15 @@ type Session struct {
 	UpdatedAt Time   `bun:"updatedAt"`
 }
 
+// RefreshToken — збережений вхід на пристрої. Самого токена тут немає: з бази його не відновити.
+type RefreshToken struct {
+	bun.BaseModel `bun:"table:refresh_tokens,alias:rt"`
+
+	TokenHash string `bun:"tokenHash,pk"` // sha256, hex
+	UserID    string `bun:"userId"`
+	ExpiresAt Time   `bun:"expiresAt"`
+}
+
 // ServerIdentity — один рядок з id = 1.
 type ServerIdentity struct {
 	bun.BaseModel `bun:"table:server_identity,alias:si"`

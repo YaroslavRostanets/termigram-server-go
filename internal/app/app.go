@@ -36,7 +36,7 @@ func New(cfg *config.Config) *fx.App {
 		fx.Provide(newDB, newRedis, newGateway),
 		fx.Module("session", fx.Provide(session.NewStore, newSessions, newIdentity, newMessenger)),
 		fx.Module("auth", fx.Provide(auth.NewExpiringStore, auth.NewMailer, auth.NewRegistration, auth.NewLoginLimiter,
-			auth.NewPasswords, newAuth)),
+			auth.NewPasswords, auth.NewRefreshTokens, newAuth)),
 		fx.Module("chat", fx.Provide(chat.NewHandler)),
 		fx.Module("contact", fx.Provide(contact.NewHandler)),
 		fx.Module("profile", fx.Provide(profile.NewHandler)),
@@ -90,8 +90,8 @@ func newMessenger(s *session.Service, g *mqtt.Gateway, d *bun.DB, cfg *config.Co
 }
 
 func newAuth(lc fx.Lifecycle, d *bun.DB, s *session.Service, id *identity.Service, r *auth.Registration,
-	p *auth.Passwords, l *auth.LoginLimiter, m *messenger.Service, cfg *config.Config) *auth.Handler {
-	h := auth.NewHandler(d, s, id, r, p, l, m, cfg.ICEServers)
+	p *auth.Passwords, t *auth.RefreshTokens, l *auth.LoginLimiter, m *messenger.Service, cfg *config.Config) *auth.Handler {
+	h := auth.NewHandler(d, s, id, r, p, t, l, m, cfg.ICEServers)
 	lc.Append(fx.StartHook(h.Prepare))
 	return h
 }

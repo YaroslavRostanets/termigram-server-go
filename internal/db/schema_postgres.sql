@@ -34,6 +34,11 @@ CREATE TABLE public.messages (
     "isSystem" boolean DEFAULT false NOT NULL,
     "createdAt" timestamp without time zone DEFAULT now() NOT NULL
 );
+CREATE TABLE public.refresh_tokens (
+    "tokenHash" character varying NOT NULL,
+    "userId" uuid NOT NULL,
+    "expiresAt" timestamp without time zone NOT NULL
+);
 CREATE TABLE public.server_identity (
     id integer NOT NULL,
     "privateKey" text NOT NULL
@@ -72,6 +77,8 @@ ALTER TABLE ONLY public.users
     ADD CONSTRAINT "PK_a3ffb1c0c8416b9fc6f907b7433" PRIMARY KEY (id);
 ALTER TABLE ONLY public.contacts
     ADD CONSTRAINT "PK_b99cd40cfd66a99f1571f4f72e6" PRIMARY KEY (id);
+ALTER TABLE ONLY public.refresh_tokens
+    ADD CONSTRAINT "PK_c25bc63d248ca90e8dcc1d92d06" PRIMARY KEY ("tokenHash");
 ALTER TABLE ONLY public.server_identity
     ADD CONSTRAINT "PK_f41910ddace8e8465243a5d5353" PRIMARY KEY (id);
 ALTER TABLE ONLY public.contacts
@@ -87,6 +94,7 @@ ALTER TABLE ONLY public.users
 CREATE INDEX "IDX_080a8a9184fde75b9bff47907e" ON public.chat_users USING btree ("userId");
 CREATE INDEX "IDX_2db9cf2b3ca111742793f6c37c" ON public.messages USING btree ("senderId");
 CREATE UNIQUE INDEX "IDX_5d8be5d07ab3047fe81c10bf8e" ON public.messages USING btree ("chatId", seq);
+CREATE INDEX "IDX_610102b60fea1455310ccd299d" ON public.refresh_tokens USING btree ("userId");
 CREATE INDEX "IDX_83b97b11d762f45e73f75698ed" ON public.chat_users USING btree ("chatId");
 ALTER TABLE ONLY public.chat_users
     ADD CONSTRAINT "FK_080a8a9184fde75b9bff47907e3" FOREIGN KEY ("userId") REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE CASCADE;
@@ -100,6 +108,8 @@ ALTER TABLE ONLY public.messages
     ADD CONSTRAINT "FK_36bc604c820bb9adc4c75cd4115" FOREIGN KEY ("chatId") REFERENCES public.chats(id);
 ALTER TABLE ONLY public.sessions
     ADD CONSTRAINT "FK_57de40bc620f456c7311aa3a1e6" FOREIGN KEY ("userId") REFERENCES public.users(id);
+ALTER TABLE ONLY public.refresh_tokens
+    ADD CONSTRAINT "FK_610102b60fea1455310ccd299de" FOREIGN KEY ("userId") REFERENCES public.users(id) ON DELETE CASCADE;
 ALTER TABLE ONLY public.chat_users
     ADD CONSTRAINT "FK_83b97b11d762f45e73f75698ed6" FOREIGN KEY ("chatId") REFERENCES public.chats(id) ON UPDATE CASCADE ON DELETE CASCADE;
 ALTER TABLE ONLY public.chat_clears

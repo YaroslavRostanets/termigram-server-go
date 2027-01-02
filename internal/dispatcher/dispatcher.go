@@ -158,7 +158,9 @@ func (d *Dispatcher) route(ctx context.Context, r messenger.Request, request *pb
 	case *pb.SessionPayload_ChangePasswordReq:
 		d.auth.ChangePassword(ctx, r, p.ChangePasswordReq)
 	case *pb.SessionPayload_LogoutReq:
-		d.auth.Logout(ctx, r)
+		d.auth.Logout(ctx, r, p.LogoutReq)
+	case *pb.SessionPayload_RefreshSessionReq:
+		d.auth.Refresh(ctx, r, p.RefreshSessionReq)
 	case *pb.SessionPayload_ContactReq:
 		d.contact.Handle(ctx, r, p.ContactReq)
 	case *pb.SessionPayload_GetChatsReq:

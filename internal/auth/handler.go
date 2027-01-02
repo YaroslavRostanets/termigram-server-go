@@ -23,14 +23,15 @@ type Handler struct {
 	identity     *identity.Service
 	registration *Registration
 	passwords    *Passwords
+	tokens       *RefreshTokens
 	limiter      *LoginLimiter
 	messenger    *messenger.Service
 	iceServers   []*pb.IceServer
 }
 
 func NewHandler(d *bun.DB, sessions *session.Service, id *identity.Service, registration *Registration,
-	passwords *Passwords, limiter *LoginLimiter, m *messenger.Service, iceServers []*pb.IceServer) *Handler {
-	return &Handler{db: d, sessions: sessions, identity: id, registration: registration, passwords: passwords,
+	passwords *Passwords, tokens *RefreshTokens, limiter *LoginLimiter, m *messenger.Service, iceServers []*pb.IceServer) *Handler {
+	return &Handler{db: d, sessions: sessions, identity: id, registration: registration, passwords: passwords, tokens: tokens,
 		limiter: limiter, messenger: m, iceServers: iceServers}
 }
 
@@ -94,6 +95,15 @@ func (h *Handler) login(ctx context.Context, sessionID string, req *pb.LoginRequ
 	if !user.IsVerified {
 		return decline(pb.ErrorCode_ACCOUNT_NOT_VERIFIED, "Please verify your email first")
 	}
+	res, err := h.startSession(ctx, sessionID, &user)
+	if err == nil && req.GetRemember() {
+		res.RefreshToken, err = h.tokens.Issue(ctx, user.ID)
+	}
+	return res, err
+}
+
+// startSession прив'язує сесію до користувача і повертає успішну відповідь на вхід.
+func (h *Handler) startSession(ctx context.Context, sessionID string, user *db.User) (*pb.LoginResponse, error) {
 	// До відповіді: наступний запит може обробляти інший екземпляр
 	if err := h.sessions.Login(ctx, sessionID, user.ID); err != nil {
 		return nil, err
@@ -102,6 +112,36 @@ func (h *Handler) login(ctx context.Context, sessionID string, req *pb.LoginRequ
 		Success: true, SessionId: sessionID, Message: "Login successful",
 		UserId: user.ID, DisplayName: user.DisplayName, Username: user.Username, IceServers: h.iceServers,
 	}, nil
+}
+
+// Refresh — вхід за збереженим токеном.
+func (h *Handler) Refresh(ctx context.Context, r messenger.Request, req *pb.RefreshSessionRequest) {
+	res, err := h.refresh(ctx, r.SessionID, req)
+	if err != nil {
+		h.fail(r, err)
+		return
+	}
+	if res.Success {
+		logger.Info("[Auth] Session %s: user %s resumed", logger.ShortID(r.SessionID), res.UserId)
+	} else {
+		logger.Warn("[Auth] Session %s: saved login declined", logger.ShortID(r.SessionID))
+	}
+	h.messenger.Reply(r, &pb.ServerPayload{Payload: &pb.ServerPayload_LoginRes{LoginRes: res}})
+}
+
+func (h *Handler) refresh(ctx context.Context, sessionID string, req *pb.RefreshSessionRequest) (*pb.LoginResponse, error) {
+	userID, err := h.tokens.Use(ctx, req.GetRefreshToken())
+	if err != nil {
+		return nil, err
+	}
+	if userID == "" {
+		return &pb.LoginResponse{ErrorCode: pb.ErrorCode_INVALID_CREDENTIALS, Message: "Saved login has expired"}, nil
+	}
+	user := &db.User{}
+	if err := h.db.NewSelect().Model(user).Where("id = ?", userID).Scan(ctx); err != nil {
+		return nil, err
+	}
+	return h.startSession(ctx, sessionID, user)
 }
 
 func (h *Handler) Register(ctx context.Context, r messenger.Request, req *pb.RegisterRequest) {
@@ -161,7 +201,12 @@ func (h *Handler) replyPassword(r messenger.Request, res *pb.PasswordResponse, e
 	h.messenger.Reply(r, &pb.ServerPayload{Payload: &pb.ServerPayload_PasswordRes{PasswordRes: res}})
 }
 
-func (h *Handler) Logout(ctx context.Context, r messenger.Request) {
+func (h *Handler) Logout(ctx context.Context, r messenger.Request, req *pb.LogoutRequest) {
+	if token := req.GetRefreshToken(); token != "" {
+		if err := h.tokens.Revoke(ctx, token); err != nil {
+			logger.Error("[Auth] Session %s: cannot revoke the saved login: %v", logger.ShortID(r.SessionID), err)
+		}
+	}
 	if err := h.sessions.Logout(ctx, r.SessionID); err != nil {
 		logger.Error("[Auth] Session %s: logout failed: %v", logger.ShortID(r.SessionID), err)
 		return

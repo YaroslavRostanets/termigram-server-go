@@ -42,10 +42,11 @@ type Passwords struct {
 	mail     *Mailer
 	limiter  *LoginLimiter
 	sessions *session.Service
+	tokens   *RefreshTokens
 }
 
-func NewPasswords(d *bun.DB, store ExpiringStore, mail *Mailer, limiter *LoginLimiter, sessions *session.Service) *Passwords {
-	return &Passwords{db: d, store: store, mail: mail, limiter: limiter, sessions: sessions}
+func NewPasswords(d *bun.DB, store ExpiringStore, mail *Mailer, limiter *LoginLimiter, sessions *session.Service, tokens *RefreshTokens) *Passwords {
+	return &Passwords{db: d, store: store, mail: mail, limiter: limiter, sessions: sessions, tokens: tokens}
 }
 
 func resetKey(email string) string         { return "reset:verify:" + email }
@@ -147,7 +148,7 @@ func (p *Passwords) Reset(ctx context.Context, sessionID string, req *pb.ResetPa
 		return nil, err
 	}
 
-	if err := p.save(ctx, pending.UserID, req.GetNewPassword(), ""); err != nil {
+	if err := p.save(ctx, pending.UserID, req.GetNewPassword(), "", ""); err != nil {
 		return nil, err
 	}
 	if err := p.limiter.Reset(ctx, email); err != nil {
@@ -157,7 +158,7 @@ func (p *Passwords) Reset(ctx context.Context, sessionID string, req *pb.ResetPa
 	return &pb.PasswordResponse{Success: true, Message: "Password changed"}, nil
 }
 
-// Change — зміна з профілю. Поточна сесія лишається, решта завершується.
+// Change — зміна з профілю. Поточна сесія і збережений вхід цього пристрою лишаються, решта завершується.
 func (p *Passwords) Change(ctx context.Context, sessionID, userID string, req *pb.ChangePasswordRequest) (*pb.PasswordResponse, error) {
 	if code, invalid := validatePassword(req.GetNewPassword()); invalid != "" {
 		return declined(code, invalid)
@@ -181,20 +182,24 @@ func (p *Passwords) Change(ctx context.Context, sessionID, userID string, req *p
 	if err := p.limiter.Reset(ctx, userID); err != nil {
 		return nil, err
 	}
-	if err := p.save(ctx, userID, req.GetNewPassword(), sessionID); err != nil {
+	if err := p.save(ctx, userID, req.GetNewPassword(), sessionID, req.GetRefreshToken()); err != nil {
 		return nil, err
 	}
 	logger.Info("[Auth] User %s: password changed", userID)
 	return &pb.PasswordResponse{Success: true, Message: "Password changed"}, nil
 }
 
-func (p *Passwords) save(ctx context.Context, userID, password, exceptSession string) error {
+func (p *Passwords) save(ctx context.Context, userID, password, exceptSession, exceptToken string) error {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcryptCost)
 	if err != nil {
 		return err
 	}
 	if _, err := p.db.NewUpdate().Model(&db.User{ID: userID, PasswordHash: string(hash), UpdatedAt: db.Now()}).
 		Column("passwordHash", "updatedAt").WherePK().Exec(ctx); err != nil {
+		return err
+	}
+	// До сесій: інакше завершена сесія встигла б увійти знову
+	if err := p.tokens.RevokeAll(ctx, userID, exceptToken); err != nil {
 		return err
 	}
 	for _, id := range p.sessions.ByUser(userID) {

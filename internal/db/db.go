@@ -137,7 +137,7 @@ func Prepare(ctx context.Context, d *bun.DB, migrate bool) error {
 			return fmt.Errorf("create the schema: %w", err)
 		}
 	}
-	for _, model := range []any{(*User)(nil), (*Session)(nil), (*ServerIdentity)(nil), (*Chat)(nil),
+	for _, model := range []any{(*User)(nil), (*Session)(nil), (*RefreshToken)(nil), (*ServerIdentity)(nil), (*Chat)(nil),
 		(*ChatMember)(nil), (*ChatClear)(nil), (*Message)(nil), (*Contact)(nil)} {
 		if _, err := d.NewSelect().Model(model).Where("1 = 0").Exec(ctx); err != nil {
 			return fmt.Errorf("the database schema is outdated, update it with termigram-server (node dist/migrate): %w", err)
