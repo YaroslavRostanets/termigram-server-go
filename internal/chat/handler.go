@@ -239,6 +239,26 @@ func (h *Handler) applyCursor(ctx context.Context, r messenger.Request, userID, 
 	return nil
 }
 
+// Typing лише пересилає подію: вона не потрапляє ні в БД, ні в чергу (QoS 0, тільки активні сесії).
+func (h *Handler) Typing(ctx context.Context, r messenger.Request, req *pb.TypingEvent) {
+	userID := h.userOf(r)
+	if userID == "" || req.GetChatId() == "" {
+		return
+	}
+	var members []string
+	if err := h.db.NewSelect().Model((*db.ChatMember)(nil)).Column("userId").Where(`"chatId" = ?`, req.GetChatId()).Scan(ctx, &members); err != nil {
+		logger.Error("[Chat] Error relaying typing: %v", err)
+		return
+	}
+	me := slices.Index(members, userID)
+	if me < 0 {
+		logger.Warn("[Chat] Session %s: typing in a foreign chat", logger.ShortID(r.SessionID))
+		return
+	}
+	h.messenger.Push(slices.Delete(members, me, me+1), messenger.Push{RequestID: "push-typing", FireAndForget: true, Payload: &pb.ServerPayload{
+		Payload: &pb.ServerPayload_Typing{Typing: &pb.TypingEvent{ChatId: req.GetChatId(), UserId: userID, IsTyping: req.GetIsTyping()}}}})
+}
+
 func (h *Handler) GetMessages(ctx context.Context, r messenger.Request, req *pb.GetMessagesRequest) {
 	userID := h.userOf(r)
 	if userID == "" {

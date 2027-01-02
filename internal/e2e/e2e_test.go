@@ -229,6 +229,21 @@ func TestServer(t *testing.T) {
 		check(t, "peer", a.chats()[0].PeerReadSeq, 3)
 	})
 
+	t.Run("typing", func(t *testing.T) {
+		typing := func(on bool) *pb.SessionPayload {
+			return &pb.SessionPayload{Payload: &pb.SessionPayload_Typing{Typing: &pb.TypingEvent{ChatId: chat, UserId: c.userID, IsTyping: on}}}
+		}
+		for _, on := range []bool{true, false} {
+			a.send(typing(on))
+			m := b.push("push-typing").GetTyping()
+			check(t, "typing", []any{m.GetChatId() == chat, m.GetUserId() == a.userID, m.GetIsTyping()}, []any{true, true, on})
+		}
+		c.send(typing(true)) // не учасник
+		for _, session := range []*client{a, a2, b} {
+			session.quiet("push-typing")
+		}
+	})
+
 	t.Run("delete dialog", func(t *testing.T) {
 		del := func(c *client, id string) *pb.DeleteDialogResponse {
 			return c.do(&pb.SessionPayload{Payload: &pb.SessionPayload_DeleteDialogReq{DeleteDialogReq: &pb.DeleteDialogRequest{ChatId: id}}}).GetDeleteDialogRes()

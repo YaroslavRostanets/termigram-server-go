@@ -143,6 +143,8 @@ func (d *Dispatcher) route(ctx context.Context, r messenger.Request, request *pb
 		d.chat.SendMessage(ctx, r, p.SendMessageReq)
 	case *pb.SessionPayload_UpdateCursorReq:
 		d.chat.UpdateCursor(ctx, r, p.UpdateCursorReq)
+	case *pb.SessionPayload_Typing:
+		d.chat.Typing(ctx, r, p.Typing)
 	case *pb.SessionPayload_PingReq:
 		// Активність сесії вже оновив Touch
 	case *pb.SessionPayload_RegisterReq:

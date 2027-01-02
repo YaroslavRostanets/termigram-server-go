@@ -11,6 +11,7 @@ import (
 	"errors"
 	"regexp"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -25,6 +26,7 @@ import (
 const (
 	offlineAfter  = 3 * time.Minute
 	sweepInterval = time.Minute
+	touchInterval = 20 * time.Second
 	dbTimeout     = 30 * time.Second
 )
 
@@ -35,6 +37,8 @@ type entry struct {
 	aead    cipher.AEAD
 	userID  string
 	created time.Time
+
+	touched atomic.Int64 // коли активність востаннє писали в БД, Unix мс
 
 	dbMu  sync.Mutex // черговість записів сесії в БД
 	ended bool       // під dbMu
@@ -327,6 +331,11 @@ func (s *Service) Logout(ctx context.Context, id string) error {
 func (s *Service) Touch(id string) {
 	e := s.get(id)
 	if e == nil || s.User(id) == "" {
+		return
+	}
+	// Набір тексту дає запит кожні 2 с: пишемо в БД не кожен
+	nowMs, last := time.Now().UnixMilli(), e.touched.Load()
+	if nowMs-last < touchInterval.Milliseconds() || !e.touched.CompareAndSwap(last, nowMs) {
 		return
 	}
 	now := db.Now()
