@@ -36,7 +36,7 @@ func NewHandler(d *bun.DB, sessions *session.Service, id *identity.Service, regi
 }
 
 func (h *Handler) Handshake(ctx context.Context, r messenger.Request, req *pb.HandshakeRequest) {
-	id, publicKey, err := h.sessions.Establish(ctx, req.GetPublicKey())
+	id, publicKey, err := h.sessions.Establish(ctx, req.GetPublicKey(), r.SessionID)
 	if err != nil {
 		logger.Error("[Handshake] Failed: %v", err)
 		return

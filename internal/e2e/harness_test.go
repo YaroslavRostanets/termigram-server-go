@@ -188,7 +188,8 @@ func (s *stack) connect(t testing.TB) *client {
 	t.Helper()
 	c := &client{t: t, s: s}
 	c.changed = sync.NewCond(&c.mu)
-	c.conn = paho.NewClient(paho.NewClientOptions().AddBroker(s.brokerURL).SetClientID(uuid.NewString()).SetLogger(slog.New(slog.DiscardHandler)).
+	clientID := strings.ReplaceAll(uuid.NewString(), "-", "")
+	c.conn = paho.NewClient(paho.NewClientOptions().AddBroker(s.brokerURL).SetClientID(clientID).SetLogger(slog.New(slog.DiscardHandler)).
 		SetDefaultPublishHandler(func(_ paho.Client, m paho.Message) { c.receive(m.Payload()) }))
 	c.wait(c.conn.Connect())
 	t.Cleanup(func() { c.conn.Disconnect(0) })
@@ -197,7 +198,7 @@ func (s *stack) connect(t testing.TB) *client {
 	must(t, err)
 	public := private.PublicKey().Bytes()
 	id := uuid.NewString()
-	topic := prefix + "/handshake/" + id
+	topic := prefix + "/handshake/" + clientID
 	c.wait(c.conn.Subscribe(topic+"/res", 1, nil))
 	c.publish(topic+"/req", &pb.ClientMessage{RequestId: id, Payload: &pb.ClientMessage_HandshakeReq{HandshakeReq: &pb.HandshakeRequest{PublicKey: public}}})
 	hs := c.next(id).GetHandshakeRes()
@@ -220,7 +221,9 @@ func (s *stack) connect(t testing.TB) *client {
 	sum := sha256.Sum256(secret)
 	block, _ := aes.NewCipher(sum[:])
 	c.aead, _ = cipher.NewGCM(block)
-	c.sid = hs.SessionId
+	if c.sid = hs.SessionId; c.sid != clientID {
+		t.Fatal("the session ID is not the client ID")
+	}
 	c.wait(c.conn.Subscribe(prefix+"/session/"+c.sid+"/res", 1, nil))
 	return c
 }

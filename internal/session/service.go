@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"errors"
+	"regexp"
 	"sync"
 	"time"
 
@@ -198,8 +199,23 @@ func (s *Service) Load(ctx context.Context, id string) error {
 	return s.remember(id, session.Key, session.UserID)
 }
 
+var clientIDFormat = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
 // Establish створює сесію з ключем sha256(X25519) і повертає її ID та публічний ключ сервера.
-func (s *Service) Establish(ctx context.Context, clientPublicKey []byte) (string, []byte, error) {
+// clientID — ID з топіка handshake. Якщо це 128 випадкових біт, він стає і ID сесії: брокер тоді може
+// прив'язати топіки сесії до MQTT ClientID. Старі клієнти надсилають інший ID, їм дістається випадковий.
+func (s *Service) Establish(ctx context.Context, clientPublicKey []byte, clientID string) (string, []byte, error) {
+	id := uuid.NewString()
+	if clientIDFormat.MatchString(clientID) {
+		id = clientID
+		if err := s.Load(ctx, id); err != nil {
+			return "", nil, err
+		}
+		// Чужий або повторний handshake не підміняє ключ живої сесії
+		if s.Has(id) {
+			return "", nil, errors.New("session already exists")
+		}
+	}
 	clientKey, err := ecdh.X25519().NewPublicKey(clientPublicKey)
 	if err != nil {
 		return "", nil, err
@@ -213,7 +229,6 @@ func (s *Service) Establish(ctx context.Context, clientPublicKey []byte) (string
 		return "", nil, err
 	}
 	key := sha256.Sum256(secret)
-	id := uuid.NewString()
 	if err := s.remember(id, key[:], ""); err != nil {
 		return "", nil, err
 	}

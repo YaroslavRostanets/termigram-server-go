@@ -32,7 +32,7 @@ func TestRefreshTokens(t *testing.T) {
 		t.Helper()
 		key := make([]byte, 32)
 		key[0] = 9 // базова точка X25519
-		id, _, err := h.sessions.Establish(ctx, key)
+		id, _, err := h.sessions.Establish(ctx, key, "")
 		if err != nil {
 			t.Fatal(err)
 		}
